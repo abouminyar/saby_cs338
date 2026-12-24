@@ -1,0 +1,40 @@
+{
+  "threshold_high_se": 0.46623799204826355,
+  "threshold_balanced": 0.504562258720398,
+  "split_seed": 89,
+  "model": "cnn14_best_v2.pt",
+  "sr": 16000,
+  "segment_sec": 4,
+  "combined_model": "cnn14_combined.pt",
+  "combined_threshold_high_se": 0.5709295272827148,
+  "combined_threshold_balanced": 0.5400750041007996,
+  "spr_split_seed": 237,
+  "win5s_model": "cnn14_win5s.pt",
+  "win5s_threshold": 0.28318628668785095,
+  "window_sec": 5,
+  "bandpass_hz": [
+    100,
+    2000
+  ],
+  "server": {
+    "weights": "cnn14_win5s_infer.pt",
+    "sample_rate": 16000,
+    "window_sec": 5,
+    "bandpass_hz": [
+      100,
+      2000
+    ],
+    "threshold": 0.28318628668785095,
+    "warning_rule": {
+      "k": 5,
+      "n": 10,
+      "consecutive": 1
+    },
+    "alarm_rule": {
+      "k": 4,
+      "n": 8,
+      "consecutive": 2
+    },
+    "normalization": "subtract_mean_then_divide_by_max_abs"
+  }
+}
