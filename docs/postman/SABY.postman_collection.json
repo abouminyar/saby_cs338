@@ -1,0 +1,694 @@
+{
+  "info": {
+    "name": "SABY API",
+    "description": "كل نقاط REST API في نظام SABY (NFR-10).\n\n1) Device API: يستدعيها جسر التصنيف بمفتاح تعريف الجهاز (NFR-04).\n2) Dashboard JSON API: تستدعيها لوحة التحكم بجلسة المستخدم؛ نفّذ طلبات مجلد Auth أولًا.\n3) Classification bridge: خدمة Python المحلية (mvp_app.py).\n\nاضبط القيم في بيئة SABY Local قبل التشغيل.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Device API (NFR-04)",
+      "description": "مصادقة بمفتاح الجهاز: X-Device-Code + X-Device-Key (أو Authorization: Bearer).",
+      "item": [
+        {
+          "name": "Post classification (normal)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Device-Code",
+                "value": "{{device_code}}"
+              },
+              {
+                "key": "X-Device-Key",
+                "value": "{{device_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{saby_url}}/api/v1/device/classifications"
+            },
+            "description": "FR-06 / FR-08: نتيجة تصنيف مقطع ≤ 5 ثوانٍ؛ تحدّث الحالة المباشرة ولا تُحفظ كنوبة.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"normal\",\n  \"confidence\": 0.92,\n  \"clip_seconds\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Post classification (seizure)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Device-Code",
+                "value": "{{device_code}}"
+              },
+              {
+                "key": "X-Device-Key",
+                "value": "{{device_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{saby_url}}/api/v1/device/classifications"
+            },
+            "description": "FR-07: «غير طبيعي» بثقة ≥ العتبة (0.70) يُحفظ حدثًا (201). label = normal | abnormal فقط؛ الحقل الاختياري verdict (normal | abnormal | noise | invalid) يستعمله فقط حكم النوبات الاختياري SABY_SEIZURE_RULE=episode.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"abnormal\",\n  \"confidence\": 0.84,\n  \"clip_seconds\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Post classification (wrong key → 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{saby_url}}/api/v1/device/classifications"
+            },
+            "description": "TC-04: مفتاح خاطئ يُرفض.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"normal\",\n  \"confidence\": 0.9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Dashboard JSON API",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Laravel session endpoints need the XSRF token from the cookie set by GET /login.",
+              "const token = pm.cookies.get('XSRF-TOKEN');",
+              "if (token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: decodeURIComponent(token) });"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Auth",
+          "item": [
+            {
+              "name": "Get login page (sets XSRF cookie)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/login"
+                },
+                "description": "يضبط كعكة XSRF-TOKEN وكعكة الجلسة."
+              }
+            },
+            {
+              "name": "Login",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/login"
+                },
+                "description": "FR-01: تسجيل الدخول.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Logout",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/logout"
+                },
+                "description": "إنهاء الجلسة.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Parent",
+          "item": [
+            {
+              "name": "Child live status",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/live/children/{{child_id}}/status"
+                },
+                "description": "FR-08: الحالة المباشرة (تُستدعى كل ≤ 5 ثوانٍ)."
+              }
+            },
+            {
+              "name": "Seizure feed",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/live/seizures"
+                },
+                "description": "FR-10: أحدث النوبات لإطلاق التنبيه."
+              }
+            },
+            {
+              "name": "Add seizure note",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/seizures/{{seizure_id}}/note"
+                },
+                "description": "FR-15: ملاحظة على نوبة.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"note\": \"كان الطفل نائمًا\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Device live state",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/live/devices/{{device_id}}"
+                },
+                "description": "حالة وحدة الاستشعار المتصلة بالحاسوب."
+              }
+            },
+            {
+              "name": "Start test capture",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/live/devices/{{device_id}}/test"
+                },
+                "description": "تسجيل تجريبي 5 ثوانٍ وتصنيفه.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Stop test capture",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/live/devices/{{device_id}}/stop"
+                },
+                "description": "إيقاف التسجيل.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Set monitoring",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/live/devices/{{device_id}}/monitoring"
+                },
+                "description": "تشغيل/إيقاف المراقبة التلقائية (5 ث كل 15 ث).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"enabled\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Configure device Wi-Fi",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/live/devices/{{device_id}}/wifi"
+                },
+                "description": "إرسال بيانات الشبكة للجهاز عبر USB.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ssid\": \"HomeWiFi\",\n  \"password\": \"password123\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin",
+          "item": [
+            {
+              "name": "Devices and connection state",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/live/admin/devices"
+                },
+                "description": "FR-13: الأجهزة وحالة الاتصال."
+              }
+            },
+            {
+              "name": "System stats",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/live/admin/stats"
+                },
+                "description": "FR-16: أعداد المستخدمين والأجهزة والنوبات."
+              }
+            },
+            {
+              "name": "Suspend / reactivate user",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/admin/users/{{user_id}}/status"
+                },
+                "description": "FR-17: إيقاف حساب أو إعادة تفعيله.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"suspended\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete user",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{saby_url}}/admin/users/{{user_id}}"
+                },
+                "description": "FR-17: حذف حساب."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Classification bridge (mvp_app.py)",
+      "description": "واجهة التحكم المحلية لخدمة التصنيف على 127.0.0.1:8080.",
+      "item": [
+        {
+          "name": "Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{bridge_url}}/api/status"
+            },
+            "description": "حالة الاستقبال وآخر تحليل CNN."
+          }
+        },
+        {
+          "name": "Detect USB device",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{bridge_url}}/api/device/detect"
+            },
+            "description": "هل الجهاز موصول عبر USB."
+          }
+        },
+        {
+          "name": "Provision device",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{bridge_url}}/api/device/provision"
+            },
+            "description": "تهيئة هوية الجهاز عبر USB.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Wi-Fi status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{bridge_url}}/api/device/wifi"
+            },
+            "description": "حالة شبكة الجهاز."
+          }
+        },
+        {
+          "name": "Set Wi-Fi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{bridge_url}}/api/device/wifi"
+            },
+            "description": "حفظ شبكة Wi-Fi على الجهاز.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ssid\": \"HomeWiFi\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Monitoring on/off",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{bridge_url}}/api/monitor"
+            },
+            "description": "المراقبة التلقائية.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Start test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{bridge_url}}/api/test/start"
+            },
+            "description": "تسجيل 5 ثوانٍ وتصنيفها.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Stop test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{bridge_url}}/api/test/stop"
+            },
+            "description": "إيقاف التسجيل.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
