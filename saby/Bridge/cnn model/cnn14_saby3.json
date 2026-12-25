@@ -1,0 +1,31 @@
+{
+  "epoch": 4,
+  "abnormal_auroc": 0.8817454244798938,
+  "abnormal_auprc": 0.6862823864899086,
+  "noise_auroc": 0.9822684240966789,
+  "accuracy_3class": 0.8305166586190246,
+  "confusion": [
+    [
+      849,
+      203,
+      21
+    ],
+    [
+      41,
+      213,
+      3
+    ],
+    [
+      68,
+      15,
+      658
+    ]
+  ],
+  "classes": [
+    "normal",
+    "abnormal",
+    "noise"
+  ],
+  "split": "patient-grouped holdout 20 % + unseen noise clips",
+  "init": "cnn14_saby_v2.pt"
+}
